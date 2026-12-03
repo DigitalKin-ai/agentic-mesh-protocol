@@ -164,6 +164,15 @@ on the conventions above:
   `score` finite, `source` required and snake_case (`^[a-z][a-z0-9_]*$`, max 64), `source_url` max 2048,
   `modality` required (`defined_only`, not UNSPECIFIED); `SearchDocumentsRequest.sources` items snake_case (max 64).
 
+### Added — context: connection tools
+
+- context: `ContextService.GetConnectionTools` and `CallConnectionTool`: a module loads and calls the tools of a
+  user's MCP connection; refusals are `OperationError`s (`CONNECTION_NOT_FOUND`, `CONNECTION_DISABLED`,
+  `CONNECTION_NOT_READY`, `TOOL_NOT_FOUND`, `PROVIDER_ERROR`, `PROVIDER_UNAVAILABLE`).
+- context: messages `ConnectionTool`, `ConnectionToolset`, `ConnectionToolOutput`, `ConnectionToolsResult`,
+  `ConnectionToolCallResult` (single-item result pattern), DTOs `GetConnectionTools{Request,Response}` and
+  `CallConnectionTool{Request,Response}` with `<response>.outcome` CEL rules. Additive: no breaking change.
+
 ### Added — ported from `feat/structure`
 
 - setup: `visibility`, `documentation`, `structure`, `structure_key`, `ChangeVisibility`,
@@ -265,6 +274,7 @@ Zod schemas (TypeScript). The conventions are documented in `CLAUDE.md` (Validat
   `@bufbuild/protovalidate` dev dependency `^1.2.0` → `^1.3.0`: the lockfile is not committed, so CI
   resolved 1.3.0 and the differential test failed on `zodtest.v1.PresenceCases.unique_doubles`.
 - `tools/zod/test`: `PATTERN_SAMPLES` covers `^[a-z][a-z0-9_]*$` (context sources).
+- `tools/zod/test`: `PATTERN_SAMPLES` covers `^[A-Za-z0-9_.-]+$` (MCP tool names) and `^\\S+$` (connection ids).
 - `package.json`: `test`, `test:zod` and `test:zod:fixtures` scripts; `@bufbuild/protovalidate`
   dev dependency.
 - `proto/buf.yaml`: adds the `PROTOVALIDATE` lint rule; drops the lint exceptions no longer needed

@@ -73,6 +73,8 @@ const PATTERN_SAMPLES: Record<string, string> = {
   "^[A-Z][A-Z0-9_]*$": "NOT_FOUND",
   "^([a-z][a-z0-9_]*)?$": "name",
   "^[a-z][a-z0-9_]*$": "google_drive",
+  "^[A-Za-z0-9_.-]+$": "create_issue",
+  "^\\S+$": "source_connection:abc",
   "(?i)^abc$": "AbC",
 };
 
