@@ -192,8 +192,10 @@ Shared packages:
    RPCs: GetUserProfile, GetSetupSecret, GetSetupUserInfo, CheckResourceAccess.
 8. **GatewayService** (`gateway.v1`) — external surface of a producer module.
    RPCs: AssociateTask, StartStream, Stream (BiDi, in-band `stream.*` sentinels), SendSignal.
-9. **ContextService** (`context.v1`) — enterprise knowledge retrieval (Google Drive, Notion...).
-   RPCs: SearchDocuments (one `Citation` per matching document, relevance-ordered, at most 50; identity resolved server-side).
+9. **ContextService** (`context.v1`) — enterprise knowledge retrieval (Google Drive, Notion...) and the tools of
+   a user's MCP connections. RPCs: SearchDocuments (one `Citation` per matching document, relevance-ordered, at most
+   50; identity resolved server-side), GetConnectionTools, CallConnectionTool (single-item results; refusals are
+   `OperationError`s).
 10. **GraphService** (`graph.v1`) — named RDF graphs with ACL, compare-and-set versions, SPARQL gates
     and bounded SPARQL. RPCs: CreateGraph, GetGraph, ListGraphs, DropGraph, ApplyPatch, ApplyBatch,
     Validate, Query (server streaming), RegisterQueries, RunNamedQuery (server streaming),
