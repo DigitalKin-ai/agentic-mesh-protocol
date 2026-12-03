@@ -18,17 +18,28 @@ package agentic_mesh_protocol.context.v1;
 
 import "agentic_mesh_protocol/context/v1/context_dto.proto";
 
-// ContextService reads the enterprise knowledge a caller is allowed to see.
+// ContextService gives an agent the enterprise knowledge and the tools its user connected.
 //
-// One entry point, by design. Sources are connected through the product API and indexed by
-// the Context Platform; an agent only ever asks a question and receives cited passages. It
-// never reaches an index, a provider or a credential.
+// Sources and MCP servers are connected through the product API. An agent asks a question and receives cited
+// passages, or loads and calls the tools its user allowed. It never reaches an index, a provider or a credential.
 //
-// Permissions are not this service's to apply: the Context Platform compiles the caller's
-// access filter into the query it runs, so a result that comes back is one the caller may
-// read. A backend implementing this service must therefore assert *who* is calling — and
-// nothing more.
+// Permissions are not this service's to apply: the Context Platform compiles the caller's access filter into the
+// query it runs, and only acts on the caller's own tool connections. A backend implementing this service must
+// therefore assert *who* is calling, and for tools check that the connection is switched on in the mission.
 service ContextService {
   // SearchDocuments retrieves a page of the documents matching the query that the caller may see, with citations.
   rpc SearchDocuments(SearchDocumentsRequest) returns (SearchDocumentsResponse);
+
+  // GetConnectionTools loads the tools the caller allowed on one of their MCP connections.
+  //
+  // Served by the SaaS backend, which takes the user and the mission from the task and checks the connection is
+  // switched on in that mission. A refusal (unknown, switched off, not ready) is an OperationError in the result,
+  // so the agent can read it; gRPC status codes are kept for what a module cannot act on.
+  rpc GetConnectionTools(GetConnectionToolsRequest) returns (GetConnectionToolsResponse);
+
+  // CallConnectionTool calls one allowed tool of one of the caller's MCP connections.
+  //
+  // Served by the SaaS backend, with the same identity and switch checks as GetConnectionTools. A tool that fails
+  // in its own terms returns an output with is_error set; a call that cannot be made is an OperationError.
+  rpc CallConnectionTool(CallConnectionToolRequest) returns (CallConnectionToolResponse);
 }
