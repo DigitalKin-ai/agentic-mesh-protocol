@@ -207,9 +207,10 @@ Additive: wire and JSON compatible, existing callers keep today's behavior (no d
   revision was written to, draft included; absent when the request carried no revision.
 - setup: `SetupVersion.draft` (bool, field 8): true while the version is an unpublished draft.
 - setup: the setup's open draft on `Setup`: `draft_setup_version_id` (optional, `setup_versions:`
-  id, field 9; absent when none or expired), `draft_mission_id` (optional, `missions:` id, field 10:
-  the mission holding it) and `draft_expires_at` (Timestamp, field 11: when the lock lapses without
-  a write). Rule `setup.draft_fields`: the mission and the expiry need the draft id.
+  id, field 9; reported until the draft is published, deleted or replaced, expired or not),
+  `draft_mission_id` (optional, `missions:` id, field 10: the mission holding it) and
+  `draft_expires_at` (Timestamp, field 11: when the lock lapses without a write; past it, another
+  mission may replace the draft, the holder can still write and publish it). Rule `setup.draft_fields`: the mission and the expiry need the draft id.
 - setup: new CEL rules — `update_setup_request.draft_needs_revision` (no draft write without a
   revision), `update_setup_request.draft_id_needs_revision` (`setup_version_id` needs a revision),
   `update_setup_request.draft_not_current` (a draft cannot be `set_as_current`),

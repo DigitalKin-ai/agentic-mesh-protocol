@@ -150,9 +150,10 @@ message Setup {
   // current_setup_version is the active version (absent when the setup has none yet).
   SetupVersion current_setup_version = 8;
 
-  // draft_setup_version_id is the setup's open draft version (absent when there is none, or
-  // when it has expired). While it is set, no other version can be written to the setup
-  // except by the mission that holds the draft (see UpdateSetupRequest.draft).
+  // draft_setup_version_id is the setup's open draft version (absent when there is none). The
+  // draft stays reported until it is published, deleted or replaced, expired or not. Until
+  // draft_expires_at, no other version can be written to the setup except by the mission that
+  // holds the draft (see UpdateSetupRequest.draft).
   optional string draft_setup_version_id = 9 [(buf.validate.field).string = {
     prefix: "setup_versions:"
     min_len: 16
@@ -167,8 +168,9 @@ message Setup {
     max_len: 256
   }];
 
-  // draft_expires_at is when the open draft's lock lapses if it is not written again
-  // (absent when there is no open draft).
+  // draft_expires_at is when the open draft's lock lapses if it is not written again (absent
+  // when there is no open draft). In the past, the lock has lapsed: another mission may replace
+  // the draft, while the holding mission can still write and publish it.
   google.protobuf.Timestamp draft_expires_at = 11;
 }
 
