@@ -145,6 +145,63 @@ message Setup {
   SetupVersion current_setup_version = 8;
 }
 
+// SetupShare grants one organization read access to a setup, whatever its visibility.
+// The organization reads and uses the setup; it cannot modify, delete or re-share it.
+message SetupShare {
+  // setup_id is the unique identifier of the shared setup.
+  string setup_id = 1 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string = {
+      prefix: "setups:"
+      min_len: 8
+      max_len: 256
+    }
+  ];
+
+  // organization_id is the unique identifier of the organization the setup is shared with.
+  string organization_id = 2 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string = {
+      prefix: "organizations:"
+      min_len: 15
+      max_len: 256
+    }
+  ];
+
+  // organization_name is the display name of that organization (empty when unknown).
+  string organization_name = 3 [(buf.validate.field).string.max_len = 255];
+
+  // status is the state of the share.
+  SetupShareStatus status = 4 [(buf.validate.field).enum = {
+    defined_only: true
+    not_in: [0]
+  }];
+
+  // expires_at is when the share ends (absent = no expiration).
+  google.protobuf.Timestamp expires_at = 5;
+
+  // created_at is when the share was granted.
+  google.protobuf.Timestamp created_at = 6;
+}
+
+// SetupShareResult is the outcome of an operation on a single setup share.
+message SetupShareResult {
+  // identifier is the identifier of the processed item: the organization_id of the share.
+  string identifier = 1 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string.max_len = 256
+  ];
+
+  // outcome holds the processed share, or the error that prevented processing it.
+  oneof outcome {
+    option (buf.validate.oneof).required = true;
+    // share is the processed setup share.
+    SetupShare share = 2;
+    // error describes why the item could not be processed.
+    agentic_mesh_protocol.pagination.v1.OperationError error = 3;
+  }
+}
+
 // SetupResult is the outcome of an operation on a single setup or setup version.
 message SetupResult {
   // identifier is the identifier of the processed item.

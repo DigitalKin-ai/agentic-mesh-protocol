@@ -213,6 +213,23 @@ Additive: wire and JSON compatible, existing callers keep today's behavior (no d
 - tooling: the differential test (`tools/zod/test`) gets the base values and the mutation these
   rules need (`BASE_OVERRIDES`, `RULE_MUTATIONS` for `SetupVersion` and `UpdateSetupRequest`).
 
+### Added — setup shares with an organization (DEV-1160)
+
+Additive: new RPCs and messages only, no existing field or RPC changes.
+
+- setup: `SetupService.ShareSetup` shares a setup with another organization without changing its
+  `Visibility` — `ShareSetupRequest` (`setup_id`, `organization_id`, optional `expires_at`) returns
+  `ShareSetupResponse` (`SetupShareResult result`). Only the owner may share; sharing with the
+  owning organization is refused (server-side); sharing again reactivates a revoked or expired share.
+- setup: `SetupService.ListSetupShares` — `ListSetupSharesRequest` (`setup_id`, optional
+  `pagination`) returns the active shares: `repeated SetupShareResult results` + `BulkResponse bulk`.
+- setup: `SetupService.RevokeSetupShare` — `RevokeSetupShareRequest` (`setup_id`,
+  `organization_id`) returns the share with status `REVOKED` in `RevokeSetupShareResponse`.
+- setup: `SetupShare` (`setup_id`, `organization_id`, `organization_name`, `status`, `expires_at`,
+  `created_at`), `SetupShareResult` (`identifier` = the organization id, `oneof outcome` share or
+  error) and the enum `SetupShareStatus` (`ACTIVE`, `REVOKED`, `EXPIRED`).
+- setup: `<response>.outcome` rules for the three responses.
+
 ### Changed — setup drafts (DEV-939)
 
 - setup: `SetupVersion.version` is no longer `required` (a draft has no label); the
