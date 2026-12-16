@@ -191,6 +191,57 @@ on the conventions above:
   most 254 characters) returns `ChangeOwnershipResponse` (`SetupResult result` holding the Setup
   with its new owner, or an `OperationError`).
 
+### Added — setup drafts and responses without content (DEV-939)
+
+Additive: wire and JSON compatible, existing callers keep today's behavior (no draft, content returned).
+
+- setup: `UpdateSetupRequest.draft` (bool, field 6) writes the revision to the setup's draft
+  version instead of cutting a numbered one. The draft belongs to the mission of the call
+  (resolved server-side from the request context): without `setup_version_id`, a draft call opens
+  a draft or resumes the one its mission already holds.
+- setup: `UpdateSetupRequest.setup_version_id` (optional, `setup_versions:` id, field 7) names the
+  draft to write to (`draft` true) or to publish with the revision as its final content (`draft` false).
+- setup: `UpdateSetupRequest.return_content` (optional bool, field 8; absent = true): false leaves
+  `SetupVersion.content` unset in the response.
+- setup: `UpdateSetupResponse.setup_version_id` (optional, field 2): the id of the version the
+  revision was written to, draft included; absent when the request carried no revision.
+- setup: `SetupVersion.draft` (bool, field 8): true while the version is an unpublished draft.
+- setup: the setup's open draft on `Setup`: `draft_setup_version_id` (optional, `setup_versions:`
+  id, field 9; reported until the draft is published, deleted or replaced, expired or not),
+  `draft_mission_id` (optional, `missions:` id, field 10: the mission holding it) and
+  `draft_expires_at` (Timestamp, field 11: when the lock lapses without a write; past it, another
+  mission may replace the draft, the holder can still write and publish it). Rule `setup.draft_fields`: the mission and the expiry need the draft id.
+- setup: new CEL rules — `update_setup_request.draft_needs_revision` (no draft write without a
+  revision), `update_setup_request.draft_id_needs_revision` (`setup_version_id` needs a revision),
+  `update_setup_request.draft_not_current` (a draft cannot be `set_as_current`),
+  `setup_version.label` (a published version has a label, a draft has none).
+- tooling: the differential test (`tools/zod/test`) gets the base values and the mutation these
+  rules need (`BASE_OVERRIDES`, `RULE_MUTATIONS` for `SetupVersion` and `UpdateSetupRequest`).
+
+### Added — setup shares with an organization (DEV-1160)
+
+Additive: new RPCs and messages only, no existing field or RPC changes.
+
+- setup: `SetupService.ShareSetup` shares a setup with another organization without changing its
+  `Visibility` — `ShareSetupRequest` (`setup_id`, `organization_id`, optional `expires_at`) returns
+  `ShareSetupResponse` (`SetupShareResult result`). Only the owner may share; sharing with the
+  owning organization is refused (server-side); sharing again reactivates a revoked or expired share.
+- setup: `SetupService.ListSetupShares` — `ListSetupSharesRequest` (`setup_id`, optional
+  `pagination`) returns the active shares: `repeated SetupShareResult results` + `BulkResponse bulk`.
+- setup: `SetupService.RevokeSetupShare` — `RevokeSetupShareRequest` (`setup_id`,
+  `organization_id`) returns the share with status `REVOKED` in `RevokeSetupShareResponse`.
+- setup: `SetupShare` (`setup_id`, `organization_id`, `organization_name`, `status`, `expires_at`,
+  `created_at`), `SetupShareResult` (`identifier` = the organization id, `oneof outcome` share or
+  error) and the enum `SetupShareStatus` (`ACTIVE`, `REVOKED`, `EXPIRED`).
+- setup: `<response>.outcome` rules for the three responses.
+
+### Changed — setup drafts (DEV-939)
+
+- setup: `SetupVersion.version` is no longer `required` (a draft has no label); the
+  `setup_version.label` rule keeps it required for a published version.
+- setup: `SetupVersion.content` is no longer `required` (absent in a response asked without content).
+  Consumers that read `content` must handle its absence when they set `return_content` to false.
+
 ### Added — validation
 
 Every field carries `buf.validate` rules, checked by protovalidate (Python) and by the generated

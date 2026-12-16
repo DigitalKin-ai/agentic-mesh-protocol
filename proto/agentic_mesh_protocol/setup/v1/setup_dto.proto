@@ -22,6 +22,7 @@ import "agentic_mesh_protocol/pagination/v1/pagination.proto";
 import "agentic_mesh_protocol/setup/v1/setup_enums.proto";
 import "agentic_mesh_protocol/setup/v1/setup_messages.proto";
 import "buf/validate/validate.proto";
+import "google/protobuf/timestamp.proto";
 
 // ════════════════════════════════════ CreateSetup ════════════════════════════════════ //
 
@@ -172,6 +173,21 @@ message UpdateSetupRequest {
     message: "set_as_current needs a revision to cut"
     expression: "!this.set_as_current || has(this.revision)"
   };
+  option (buf.validate.message).cel = {
+    id: "update_setup_request.draft_needs_revision"
+    message: "draft needs a revision to write"
+    expression: "!this.draft || has(this.revision)"
+  };
+  option (buf.validate.message).cel = {
+    id: "update_setup_request.draft_id_needs_revision"
+    message: "setup_version_id needs a revision: a draft is written and published with its content"
+    expression: "!has(this.setup_version_id) || has(this.revision)"
+  };
+  option (buf.validate.message).cel = {
+    id: "update_setup_request.draft_not_current"
+    message: "a draft cannot be set as current: publish it first"
+    expression: "!(this.draft && this.set_as_current)"
+  };
 
   // setup_id is the unique identifier of the setup.
   string setup_id = 1 [
@@ -200,6 +216,26 @@ message UpdateSetupRequest {
 
   // set_as_current makes the version cut from revision the current one.
   bool set_as_current = 5;
+
+  // draft writes revision to the setup's draft version instead of cutting a numbered one.
+  // A draft has no version label, is never current and blocks every other version write on
+  // the setup until it is published, deleted or expired. The draft belongs to the mission of
+  // the call (resolved from the request context): with setup_version_id absent, the call
+  // opens a draft, or resumes the one its mission already holds. With draft false and
+  // setup_version_id set, the call publishes that draft with revision as its final content.
+  bool draft = 6;
+
+  // setup_version_id is the draft version the call writes to or publishes (absent = no
+  // draft named: open or resume the mission's draft when draft is set, cut a new version otherwise).
+  optional string setup_version_id = 7 [(buf.validate.field).string = {
+    prefix: "setup_versions:"
+    min_len: 16
+    max_len: 256
+  }];
+
+  // return_content makes the response carry the content of the setup version
+  // (absent = true; false leaves SetupVersion.content unset in the response).
+  optional bool return_content = 8;
 }
 
 // UpdateSetupResponse returns the updated setup.
@@ -213,6 +249,15 @@ message UpdateSetupResponse {
       expression: "has(this.setup) || has(this.error)"
     }
   ];
+
+  // setup_version_id is the identifier of the version the revision was written to, draft
+  // included (absent when the request carried no revision). Pass it back as
+  // UpdateSetupRequest.setup_version_id to keep writing to, or publish, a draft.
+  optional string setup_version_id = 2 [(buf.validate.field).string = {
+    prefix: "setup_versions:"
+    min_len: 16
+    max_len: 256
+  }];
 }
 
 // ════════════════════════════════════ ChangeVisibility ════════════════════════════════════ //
@@ -313,6 +358,120 @@ message ChangeOwnershipResponse {
       id: "change_ownership_response.outcome"
       message: "result must hold a Setup or an OperationError"
       expression: "has(this.setup) || has(this.error)"
+    }
+  ];
+}
+
+// ════════════════════════════════════ ShareSetup ════════════════════════════════════ //
+
+// ShareSetupRequest shares a setup with another organization. The setup's visibility does not
+// change. Only the setup owner may share it; sharing with the organization that owns the
+// setup is refused. Sharing again with the same organization reactivates a revoked or expired
+// share and replaces its expires_at.
+message ShareSetupRequest {
+  // setup_id is the unique identifier of the setup to share.
+  string setup_id = 1 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string = {
+      prefix: "setups:"
+      min_len: 8
+      max_len: 256
+    }
+  ];
+
+  // organization_id is the unique identifier of the organization to share the setup with.
+  string organization_id = 2 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string = {
+      prefix: "organizations:"
+      min_len: 15
+      max_len: 256
+    }
+  ];
+
+  // expires_at is when the share ends (absent = no expiration).
+  google.protobuf.Timestamp expires_at = 3;
+}
+
+// ShareSetupResponse returns the share.
+message ShareSetupResponse {
+  // result holds the SetupShare, or an OperationError.
+  SetupShareResult result = 1 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).cel = {
+      id: "share_setup_response.outcome"
+      message: "result must hold a SetupShare or an OperationError"
+      expression: "has(this.share) || has(this.error)"
+    }
+  ];
+}
+
+// ════════════════════════════════════ ListSetupShares ════════════════════════════════════ //
+
+// ListSetupSharesRequest lists the active shares of a setup (revoked and expired ones are left
+// out). Only the setup owner may list them.
+message ListSetupSharesRequest {
+  // setup_id is the unique identifier of the setup.
+  string setup_id = 1 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string = {
+      prefix: "setups:"
+      min_len: 8
+      max_len: 256
+    }
+  ];
+
+  // pagination selects the page to return (absent = server default).
+  agentic_mesh_protocol.pagination.v1.PaginationRequest pagination = 2;
+}
+
+// ListSetupSharesResponse returns a page of setup shares.
+message ListSetupSharesResponse {
+  // results holds one SetupShareResult per listed share.
+  repeated SetupShareResult results = 1 [(buf.validate.field).repeated.items.cel = {
+    id: "list_setup_shares_response.outcome"
+    message: "every result must hold a SetupShare or an OperationError"
+    expression: "has(this.share) || has(this.error)"
+  }];
+  // bulk summarizes the listing and its pagination.
+  agentic_mesh_protocol.pagination.v1.BulkResponse bulk = 2 [(buf.validate.field).required = true];
+}
+
+// ════════════════════════════════════ RevokeSetupShare ════════════════════════════════════ //
+
+// RevokeSetupShareRequest ends the share of a setup with an organization. Only the setup owner
+// may revoke it.
+message RevokeSetupShareRequest {
+  // setup_id is the unique identifier of the shared setup.
+  string setup_id = 1 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string = {
+      prefix: "setups:"
+      min_len: 8
+      max_len: 256
+    }
+  ];
+
+  // organization_id is the unique identifier of the organization whose share ends.
+  string organization_id = 2 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string = {
+      prefix: "organizations:"
+      min_len: 15
+      max_len: 256
+    }
+  ];
+}
+
+// RevokeSetupShareResponse returns the revoked share.
+message RevokeSetupShareResponse {
+  // result holds the SetupShare (status REVOKED), or an OperationError.
+  SetupShareResult result = 1 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).cel = {
+      id: "revoke_setup_share_response.outcome"
+      message: "result must hold a SetupShare or an OperationError"
+      expression: "has(this.share) || has(this.error)"
     }
   ];
 }
