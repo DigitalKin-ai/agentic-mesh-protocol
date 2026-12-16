@@ -122,6 +122,14 @@ const BASE_OVERRIDES: Record<string, (init: Init) => void> = {
   "zodtest.v1.MessageOneofCases": (init) => {
     delete init.b;
   },
+  // A published version (label set) is not a draft: setup_version.label.
+  "agentic_mesh_protocol.setup.v1.SetupVersion": (init) => {
+    init.draft = false;
+  },
+  // set_as_current is set in the base, so draft is not: update_setup_request.draft_not_current.
+  "agentic_mesh_protocol.setup.v1.UpdateSetupRequest": (init) => {
+    init.draft = false;
+  },
 };
 
 /** Mutations of the rules no single-field mutation breaks. */
@@ -130,6 +138,13 @@ const RULE_MUTATIONS: Record<string, (init: Init) => void> = {
     init.blob = new Uint8Array([1]);
     init.tags = [];
     delete init.inner;
+  },
+  // A draft with nothing to write: update_setup_request.draft_needs_revision.
+  "agentic_mesh_protocol.setup.v1.UpdateSetupRequest": (init) => {
+    init.draft = true;
+    init.setAsCurrent = false;
+    delete init.revision;
+    delete init.setupVersionId;
   },
 };
 

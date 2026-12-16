@@ -191,6 +191,35 @@ on the conventions above:
   most 254 characters) returns `ChangeOwnershipResponse` (`SetupResult result` holding the Setup
   with its new owner, or an `OperationError`).
 
+### Added — setup drafts and responses without content (DEV-939)
+
+Additive: wire and JSON compatible, existing callers keep today's behavior (no draft, content returned).
+
+- setup: `UpdateSetupRequest.draft` (bool, field 6) writes the revision to the setup's draft
+  version instead of cutting a numbered one. The draft belongs to the mission of the call
+  (resolved server-side from the request context): without `setup_version_id`, a draft call opens
+  a draft or resumes the one its mission already holds.
+- setup: `UpdateSetupRequest.setup_version_id` (optional, `setup_versions:` id, field 7) names the
+  draft to write to (`draft` true) or to publish with the revision as its final content (`draft` false).
+- setup: `UpdateSetupRequest.return_content` (optional bool, field 8; absent = true): false leaves
+  `SetupVersion.content` unset in the response.
+- setup: `UpdateSetupResponse.setup_version_id` (optional, field 2): the id of the version the
+  revision was written to, draft included; absent when the request carried no revision.
+- setup: `SetupVersion.draft` (bool, field 8): true while the version is an unpublished draft.
+- setup: new CEL rules — `update_setup_request.draft_needs_revision` (no draft write without a
+  revision), `update_setup_request.draft_id_needs_revision` (`setup_version_id` needs a revision),
+  `update_setup_request.draft_not_current` (a draft cannot be `set_as_current`),
+  `setup_version.label` (a published version has a label, a draft has none).
+- tooling: the differential test (`tools/zod/test`) gets the base values and the mutation these
+  rules need (`BASE_OVERRIDES`, `RULE_MUTATIONS` for `SetupVersion` and `UpdateSetupRequest`).
+
+### Changed — setup drafts (DEV-939)
+
+- setup: `SetupVersion.version` is no longer `required` (a draft has no label); the
+  `setup_version.label` rule keeps it required for a published version.
+- setup: `SetupVersion.content` is no longer `required` (absent in a response asked without content).
+  Consumers that read `content` must handle its absence when they set `return_content` to false.
+
 ### Added — validation
 
 Every field carries `buf.validate` rules, checked by protovalidate (Python) and by the generated

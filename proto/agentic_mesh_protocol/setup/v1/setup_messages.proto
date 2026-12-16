@@ -25,8 +25,15 @@ import "google/protobuf/timestamp.proto";
 
 // ═════════════════════════════════════ Objects ════════════════════════════════════ //
 
-// SetupVersion is an immutable revision of a setup's configuration.
+// SetupVersion is a revision of a setup's configuration: immutable once published, edited in
+// place while it is a draft.
 message SetupVersion {
+  option (buf.validate.message).cel = {
+    id: "setup_version.label"
+    message: "a published version has a label, a draft has none"
+    expression: "this.draft == (this.version == '')"
+  };
+
   // id is the unique identifier of the setup version.
   string id = 1 [
     (buf.validate.field).required = true,
@@ -47,17 +54,15 @@ message SetupVersion {
     }
   ];
 
-  // version is the label of this version (e.g., "v1", "1.0.0").
-  string version = 3 [
-    (buf.validate.field).required = true,
-    (buf.validate.field).string.max_len = 128
-  ];
+  // version is the label of this version (e.g., "v1", "1.0.0"); empty while it is a draft.
+  string version = 3 [(buf.validate.field).string.max_len = 128];
 
   // documentation is the technical description of the setup, indexed by the registry search.
   string documentation = 4 [(buf.validate.field).string.max_len = 300];
 
-  // content holds the configuration of this version.
-  google.protobuf.Struct content = 5 [(buf.validate.field).required = true];
+  // content holds the configuration of this version (absent when the request asked for a
+  // response without content, e.g. UpdateSetupRequest.return_content false).
+  google.protobuf.Struct content = 5;
 
   // structure maps a leaf key path of content to a description of what is there
   // (absent when the version was cut without one).
@@ -65,6 +70,9 @@ message SetupVersion {
 
   // created_at is the creation date of the version.
   google.protobuf.Timestamp created_at = 7;
+
+  // draft is true while the version is an unpublished draft (see UpdateSetupRequest.draft).
+  bool draft = 8;
 }
 
 // SetupRevision is what a new setup version is cut from: a configuration and what describes it.

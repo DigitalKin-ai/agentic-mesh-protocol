@@ -172,6 +172,21 @@ message UpdateSetupRequest {
     message: "set_as_current needs a revision to cut"
     expression: "!this.set_as_current || has(this.revision)"
   };
+  option (buf.validate.message).cel = {
+    id: "update_setup_request.draft_needs_revision"
+    message: "draft needs a revision to write"
+    expression: "!this.draft || has(this.revision)"
+  };
+  option (buf.validate.message).cel = {
+    id: "update_setup_request.draft_id_needs_revision"
+    message: "setup_version_id needs a revision: a draft is written and published with its content"
+    expression: "!has(this.setup_version_id) || has(this.revision)"
+  };
+  option (buf.validate.message).cel = {
+    id: "update_setup_request.draft_not_current"
+    message: "a draft cannot be set as current: publish it first"
+    expression: "!(this.draft && this.set_as_current)"
+  };
 
   // setup_id is the unique identifier of the setup.
   string setup_id = 1 [
@@ -200,6 +215,26 @@ message UpdateSetupRequest {
 
   // set_as_current makes the version cut from revision the current one.
   bool set_as_current = 5;
+
+  // draft writes revision to the setup's draft version instead of cutting a numbered one.
+  // A draft has no version label, is never current and blocks every other version write on
+  // the setup until it is published, deleted or expired. The draft belongs to the mission of
+  // the call (resolved from the request context): with setup_version_id absent, the call
+  // opens a draft, or resumes the one its mission already holds. With draft false and
+  // setup_version_id set, the call publishes that draft with revision as its final content.
+  bool draft = 6;
+
+  // setup_version_id is the draft version the call writes to or publishes (absent = no
+  // draft named: open or resume the mission's draft when draft is set, cut a new version otherwise).
+  optional string setup_version_id = 7 [(buf.validate.field).string = {
+    prefix: "setup_versions:"
+    min_len: 16
+    max_len: 256
+  }];
+
+  // return_content makes the response carry the content of the setup version
+  // (absent = true; false leaves SetupVersion.content unset in the response).
+  optional bool return_content = 8;
 }
 
 // UpdateSetupResponse returns the updated setup.
@@ -213,6 +248,15 @@ message UpdateSetupResponse {
       expression: "has(this.setup) || has(this.error)"
     }
   ];
+
+  // setup_version_id is the identifier of the version the revision was written to, draft
+  // included (absent when the request carried no revision). Pass it back as
+  // UpdateSetupRequest.setup_version_id to keep writing to, or publish, a draft.
+  optional string setup_version_id = 2 [(buf.validate.field).string = {
+    prefix: "setup_versions:"
+    min_len: 16
+    max_len: 256
+  }];
 }
 
 // ════════════════════════════════════ ChangeVisibility ════════════════════════════════════ //
