@@ -89,6 +89,12 @@ message SetupRevision {
 
 // Setup is a configured instance of a module.
 message Setup {
+  option (buf.validate.message).cel = {
+    id: "setup.draft_fields"
+    message: "draft_mission_id and draft_expires_at need draft_setup_version_id"
+    expression: "has(this.draft_setup_version_id) || (!has(this.draft_mission_id) && !has(this.draft_expires_at))"
+  };
+
   // id is the unique identifier of the setup.
   string id = 1 [
     (buf.validate.field).required = true,
@@ -143,6 +149,27 @@ message Setup {
 
   // current_setup_version is the active version (absent when the setup has none yet).
   SetupVersion current_setup_version = 8;
+
+  // draft_setup_version_id is the setup's open draft version (absent when there is none, or
+  // when it has expired). While it is set, no other version can be written to the setup
+  // except by the mission that holds the draft (see UpdateSetupRequest.draft).
+  optional string draft_setup_version_id = 9 [(buf.validate.field).string = {
+    prefix: "setup_versions:"
+    min_len: 16
+    max_len: 256
+  }];
+
+  // draft_mission_id is the mission that holds the open draft, so a caller can tell its own
+  // draft from another mission's (absent when there is no open draft).
+  optional string draft_mission_id = 10 [(buf.validate.field).string = {
+    prefix: "missions:"
+    min_len: 10
+    max_len: 256
+  }];
+
+  // draft_expires_at is when the open draft's lock lapses if it is not written again
+  // (absent when there is no open draft).
+  google.protobuf.Timestamp draft_expires_at = 11;
 }
 
 // SetupShare grants one organization read access to a setup, whatever its visibility.
