@@ -41,3 +41,15 @@ enum SetupStatus {
   // VALIDATING: the setup is being validated.
   VALIDATING = 10;
 }
+
+// SetupShareStatus is the state of a setup share with an organization.
+enum SetupShareStatus {
+  // SETUP_SHARE_STATUS_UNSPECIFIED indicates that the status is not set.
+  SETUP_SHARE_STATUS_UNSPECIFIED = 0;
+  // ACTIVE: the organization can read and use the setup.
+  ACTIVE = 1;
+  // REVOKED: the share was revoked; the organization no longer sees the setup.
+  REVOKED = 2;
+  // EXPIRED: the share passed its expires_at; the organization no longer sees the setup.
+  EXPIRED = 3;
+}
