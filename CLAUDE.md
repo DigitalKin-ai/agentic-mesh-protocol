@@ -171,7 +171,7 @@ Shared packages:
    GetModuleSetup, GetModuleSecret, GetModuleUserInfo, GetConfigSetupModule, ConfigSetupModule, GetModuleCost.
 3. **SetupService** / **SetupVersionService** (`setup.v1`) — setups and their versions.
    SetupService: CreateSetup, GetSetup, ListSetups, UpdateSetup, ChangeVisibility, DeleteSetup,
-   ChangeOwnership.
+   ChangeOwnership, ShareSetup, ListSetupShares, RevokeSetupShare.
    SetupVersionService: CreateSetupVersion, GetSetupVersion, ListSetupVersions, UpdateSetupVersion,
    SetCurrentSetupVersion, DeleteSetupVersion.
 4. **StorageService** (`storage.v1`) — context-scoped JSON records grouped in collections.
