@@ -18,18 +18,39 @@ package agentic_mesh_protocol.setup.v1;
 
 import "agentic_mesh_protocol/setup/v1/setup_version_dto.proto";
 
-// SetupVersionService manages the versions of a setup.
+// SetupVersionService manages the versions of a setup. A draft (SetupVersion.draft, see
+// UpdateSetupRequest.draft) is written and published through UpdateSetup only; the RPCs below
+// say how each one treats a draft.
+// Draft lock: while a setup has a draft, every write of a new published version is refused
+// with FAILED_PRECONDITION, the holding mission's own included, expired or not: UpdateSetup with
+// a revision and no setup_version_id, CreateSetupVersion and UpdateSetupVersion. Not blocked: the
+// writes and the publication of the draft itself, UpdateSetup without a revision (name, status),
+// SetCurrentSetupVersion, DeleteSetupVersion of the draft and the reads. Past draft_expires_at,
+// another mission's next write (a version or a draft) replaces the draft.
+// Lost draft: a draft replaced or deleted by another caller is lost for the mission that held it.
+// A write or a publication naming its setup_version_id answers NOT_FOUND; that mission's next
+// version write answers FAILED_PRECONDITION once, then follows the lock; a draft write without
+// setup_version_id opens a new draft, or is refused with FAILED_PRECONDITION while another
+// mission's draft is live.
 service SetupVersionService {
-  // CreateSetupVersion cuts a new version of a setup.
+  // CreateSetupVersion cuts a new version of a setup; it never creates a draft. Blocked by the
+  // draft lock.
   rpc CreateSetupVersion(CreateSetupVersionRequest) returns (CreateSetupVersionResponse);
-  // GetSetupVersion retrieves a setup version by its unique identifier.
+  // GetSetupVersion retrieves a setup version by its unique identifier, a draft included
+  // (draft true, empty version label).
   rpc GetSetupVersion(GetSetupVersionRequest) returns (GetSetupVersionResponse);
-  // ListSetupVersions retrieves a page of the versions of a setup, most recent first.
+  // ListSetupVersions retrieves a page of the published versions of a setup, most recent first.
+  // Drafts are never listed nor counted in the totals; a lookup by label never matches one.
   rpc ListSetupVersions(ListSetupVersionsRequest) returns (ListSetupVersionsResponse);
-  // UpdateSetupVersion edits a setup version in place.
+  // UpdateSetupVersion edits a published version in place. Blocked by the draft lock. A draft is
+  // refused with FAILED_PRECONDITION: its content changes through UpdateSetup only, and it gets a
+  // label only when it is published.
   rpc UpdateSetupVersion(UpdateSetupVersionRequest) returns (UpdateSetupVersionResponse);
-  // SetCurrentSetupVersion activates an existing version of a setup.
+  // SetCurrentSetupVersion activates an existing published version of a setup; not blocked by the
+  // draft lock. A draft is refused with FAILED_PRECONDITION: it becomes current only through its
+  // publication.
   rpc SetCurrentSetupVersion(SetCurrentSetupVersionRequest) returns (SetCurrentSetupVersionResponse);
-  // DeleteSetupVersion deletes a setup version.
+  // DeleteSetupVersion deletes a setup version. Deleting the setup's draft discards it (setup
+  // owner only, any mission); a draft held by another mission is then lost for it (see Lost draft).
   rpc DeleteSetupVersion(DeleteSetupVersionRequest) returns (DeleteSetupVersionResponse);
 }
