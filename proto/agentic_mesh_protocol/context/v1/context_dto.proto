@@ -18,6 +18,7 @@ package agentic_mesh_protocol.context.v1;
 
 import "agentic_mesh_protocol/context/v1/context_messages.proto";
 import "buf/validate/validate.proto";
+import "google/protobuf/struct.proto";
 
 // ══════════════════════════════════ SearchDocuments ═══════════════════════════════════ //
 
@@ -68,4 +69,76 @@ message SearchDocumentsResponse {
   // results holds one Citation per matching document, most relevant first.
   // Empty when nothing matched, which is an answer and not an error.
   repeated Citation results = 1 [(buf.validate.field).repeated.max_items = 50];
+}
+
+// ═══════════════════════════════ GetConnectionTools ═══════════════════════════════ //
+
+// GetConnectionToolsRequest loads the tools the caller allowed on one of their MCP connections.
+//
+// Like a search, it carries no identity: the user and the mission come from the request context, and a
+// connection that is not the caller's is reported as not found.
+message GetConnectionToolsRequest {
+  // connection_id is the Context Platform's identifier of the connection.
+  string connection_id = 1 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string = {
+      min_len: 1
+      max_len: 256
+      pattern: "^\\S+$"
+    }
+  ];
+}
+
+// GetConnectionToolsResponse returns the connection's toolset, or why it cannot be used.
+message GetConnectionToolsResponse {
+  // result holds the toolset or an OperationError.
+  ConnectionToolsResult result = 1 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).cel = {
+      id: "get_connection_tools_response.outcome"
+      message: "result must hold a ConnectionToolset or an OperationError"
+      expression: "has(this.toolset) || has(this.error)"
+    }
+  ];
+}
+
+// ═══════════════════════════════ CallConnectionTool ═══════════════════════════════ //
+
+// CallConnectionToolRequest calls one allowed tool of one of the caller's MCP connections.
+message CallConnectionToolRequest {
+  // connection_id is the Context Platform's identifier of the connection.
+  string connection_id = 1 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string = {
+      min_len: 1
+      max_len: 256
+      pattern: "^\\S+$"
+    }
+  ];
+
+  // tool_name is the tool's name on the MCP server.
+  string tool_name = 2 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string = {
+      min_len: 1
+      max_len: 128
+      pattern: "^[A-Za-z0-9_.-]+$"
+    }
+  ];
+
+  // arguments are the tool's arguments, checked by the MCP server against its own input schema.
+  google.protobuf.Struct arguments = 3;
+}
+
+// CallConnectionToolResponse returns what the tool produced, or why it could not be called.
+message CallConnectionToolResponse {
+  // result holds the tool's output or an OperationError.
+  ConnectionToolCallResult result = 1 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).cel = {
+      id: "call_connection_tool_response.outcome"
+      message: "result must hold a ConnectionToolOutput or an OperationError"
+      expression: "has(this.output) || has(this.error)"
+    }
+  ];
 }
