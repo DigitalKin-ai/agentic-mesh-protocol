@@ -34,10 +34,4 @@ service SetupService {
   rpc DeleteSetup(DeleteSetupRequest) returns (DeleteSetupResponse);
   // ChangeOwnership transfers a setup to another user.
   rpc ChangeOwnership(ChangeOwnershipRequest) returns (ChangeOwnershipResponse);
-  // ShareSetup shares a setup with another organization, without changing its visibility.
-  rpc ShareSetup(ShareSetupRequest) returns (ShareSetupResponse);
-  // ListSetupShares retrieves the active shares of a setup.
-  rpc ListSetupShares(ListSetupSharesRequest) returns (ListSetupSharesResponse);
-  // RevokeSetupShare ends the share of a setup with an organization.
-  rpc RevokeSetupShare(RevokeSetupShareRequest) returns (RevokeSetupShareResponse);
 }

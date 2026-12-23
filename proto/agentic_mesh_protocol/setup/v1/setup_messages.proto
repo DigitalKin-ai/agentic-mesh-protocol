@@ -25,15 +25,8 @@ import "google/protobuf/timestamp.proto";
 
 // ═════════════════════════════════════ Objects ════════════════════════════════════ //
 
-// SetupVersion is a revision of a setup's configuration: immutable once published, edited in
-// place while it is a draft.
+// SetupVersion is an immutable revision of a setup's configuration.
 message SetupVersion {
-  option (buf.validate.message).cel = {
-    id: "setup_version.label"
-    message: "a published version has a label, a draft has none"
-    expression: "this.draft == (this.version == '')"
-  };
-
   // id is the unique identifier of the setup version.
   string id = 1 [
     (buf.validate.field).required = true,
@@ -54,15 +47,17 @@ message SetupVersion {
     }
   ];
 
-  // version is the label of this version (e.g., "v1", "1.0.0"); empty while it is a draft.
-  string version = 3 [(buf.validate.field).string.max_len = 128];
+  // version is the label of this version (e.g., "v1", "1.0.0").
+  string version = 3 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string.max_len = 128
+  ];
 
   // documentation is the technical description of the setup, indexed by the registry search.
   string documentation = 4 [(buf.validate.field).string.max_len = 300];
 
-  // content holds the configuration of this version (absent when the request asked for a
-  // response without content, e.g. UpdateSetupRequest.return_content false).
-  google.protobuf.Struct content = 5;
+  // content holds the configuration of this version.
+  google.protobuf.Struct content = 5 [(buf.validate.field).required = true];
 
   // structure maps a leaf key path of content to a description of what is there
   // (absent when the version was cut without one).
@@ -70,9 +65,6 @@ message SetupVersion {
 
   // created_at is the creation date of the version.
   google.protobuf.Timestamp created_at = 7;
-
-  // draft is true while the version is an unpublished draft (see UpdateSetupRequest.draft).
-  bool draft = 8;
 }
 
 // SetupRevision is what a new setup version is cut from: a configuration and what describes it.
@@ -89,12 +81,6 @@ message SetupRevision {
 
 // Setup is a configured instance of a module.
 message Setup {
-  option (buf.validate.message).cel = {
-    id: "setup.draft_fields"
-    message: "draft_mission_id and draft_expires_at need draft_setup_version_id"
-    expression: "has(this.draft_setup_version_id) || (!has(this.draft_mission_id) && !has(this.draft_expires_at))"
-  };
-
   // id is the unique identifier of the setup.
   string id = 1 [
     (buf.validate.field).required = true,
@@ -149,95 +135,6 @@ message Setup {
 
   // current_setup_version is the active version (absent when the setup has none yet).
   SetupVersion current_setup_version = 8;
-
-  // draft_setup_version_id is the setup's open draft version (absent when there is none). The
-  // draft stays reported until it is published, deleted or replaced, expired or not.
-  // Draft lock: while a setup has a draft, every write of a new published version is refused
-  // with FAILED_PRECONDITION, the holding mission's own included, expired or not: UpdateSetup with
-  // a revision and no setup_version_id, CreateSetupVersion and UpdateSetupVersion. Not blocked: the
-  // writes and the publication of the draft itself, UpdateSetup without a revision (name, status),
-  // SetCurrentSetupVersion, DeleteSetupVersion of the draft and the reads. Past draft_expires_at,
-  // another mission's next write (a version or a draft) replaces the draft.
-  // Lost draft: a draft replaced or deleted by another caller is lost for the mission that held it.
-  // A write or a publication naming its setup_version_id answers NOT_FOUND; that mission's next
-  // version write answers FAILED_PRECONDITION once, then follows the lock; a draft write without
-  // setup_version_id opens a new draft, or is refused with FAILED_PRECONDITION while another
-  // mission's draft is live.
-  optional string draft_setup_version_id = 9 [(buf.validate.field).string = {
-    prefix: "setup_versions:"
-    min_len: 16
-    max_len: 256
-  }];
-
-  // draft_mission_id is the mission that holds the open draft, so a caller can tell its own
-  // draft from another mission's (absent when there is no open draft).
-  optional string draft_mission_id = 10 [(buf.validate.field).string = {
-    prefix: "missions:"
-    min_len: 10
-    max_len: 256
-  }];
-
-  // draft_expires_at is when the open draft's lock lapses if it is not written again (absent
-  // when there is no open draft). In the past, the lock has lapsed: another mission may replace
-  // the draft, while the holding mission can still write and publish it.
-  google.protobuf.Timestamp draft_expires_at = 11;
-}
-
-// SetupShare grants one organization read access to a setup, whatever its visibility.
-// The organization reads and uses the setup; it cannot modify, delete or re-share it.
-message SetupShare {
-  // setup_id is the unique identifier of the shared setup.
-  string setup_id = 1 [
-    (buf.validate.field).required = true,
-    (buf.validate.field).string = {
-      prefix: "setups:"
-      min_len: 8
-      max_len: 256
-    }
-  ];
-
-  // organization_id is the unique identifier of the organization the setup is shared with.
-  string organization_id = 2 [
-    (buf.validate.field).required = true,
-    (buf.validate.field).string = {
-      prefix: "organizations:"
-      min_len: 15
-      max_len: 256
-    }
-  ];
-
-  // organization_name is the display name of that organization (empty when unknown).
-  string organization_name = 3 [(buf.validate.field).string.max_len = 255];
-
-  // status is the state of the share.
-  SetupShareStatus status = 4 [(buf.validate.field).enum = {
-    defined_only: true
-    not_in: [0]
-  }];
-
-  // expires_at is when the share ends (absent = no expiration).
-  google.protobuf.Timestamp expires_at = 5;
-
-  // created_at is when the share was granted.
-  google.protobuf.Timestamp created_at = 6;
-}
-
-// SetupShareResult is the outcome of an operation on a single setup share.
-message SetupShareResult {
-  // identifier is the identifier of the processed item: the organization_id of the share.
-  string identifier = 1 [
-    (buf.validate.field).required = true,
-    (buf.validate.field).string.max_len = 256
-  ];
-
-  // outcome holds the processed share, or the error that prevented processing it.
-  oneof outcome {
-    option (buf.validate.oneof).required = true;
-    // share is the processed setup share.
-    SetupShare share = 2;
-    // error describes why the item could not be processed.
-    agentic_mesh_protocol.pagination.v1.OperationError error = 3;
-  }
 }
 
 // SetupResult is the outcome of an operation on a single setup or setup version.
