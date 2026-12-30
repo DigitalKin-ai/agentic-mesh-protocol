@@ -17,6 +17,7 @@ syntax = "proto3";
 package agentic_mesh_protocol.context.v1;
 
 import "agentic_mesh_protocol/context/v1/context_enums.proto";
+import "agentic_mesh_protocol/pagination/v1/bulk.proto";
 import "buf/validate/validate.proto";
 import "google/protobuf/struct.proto";
 
@@ -71,4 +72,107 @@ message Citation {
 
   // metadata is anything else the backend chose to carry. Free-form, and never load-bearing for an agent.
   google.protobuf.Struct metadata = 9;
+}
+
+// ConnectionTool is one tool an MCP server offers through a user's connection, as the server describes it.
+message ConnectionTool {
+  // name is the tool's name on the MCP server, the one a call names.
+  string name = 1 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string = {
+      max_len: 128
+      pattern: "^[A-Za-z0-9_.-]+$"
+    }
+  ];
+
+  // title is the human-readable name the server gives the tool (empty = none).
+  string title = 2 [(buf.validate.field).string.max_len = 256];
+
+  // description tells a model when and how to use the tool.
+  string description = 3 [(buf.validate.field).string.max_len = 4096];
+
+  // input_schema is the JSON Schema of the tool's arguments, as the server declares it.
+  google.protobuf.Struct input_schema = 4;
+}
+
+// ConnectionToolset is what a module may call through one tool connection: the tools the user ticked, nothing else.
+message ConnectionToolset {
+  // connection_id is the Context Platform's identifier of the connection.
+  string connection_id = 1 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string = {
+      max_len: 256
+      pattern: "^\\S+$"
+    }
+  ];
+
+  // provider is the platform's key for the MCP server, e.g. "linear_mcp".
+  string provider = 2 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string = {
+      max_len: 64
+      pattern: "^[a-z][a-z0-9_]*$"
+    }
+  ];
+
+  // title is the server's display name.
+  string title = 3 [(buf.validate.field).string.max_len = 256];
+
+  // instructions is the guidance the server gives for using its tools (empty = none).
+  string instructions = 4 [(buf.validate.field).string.max_len = 16384];
+
+  // tools holds the tools the user allowed on this connection.
+  repeated ConnectionTool tools = 5 [(buf.validate.field).repeated.max_items = 256];
+}
+
+// ConnectionToolOutput is what a tool returned. A tool that failed in its own terms is an output with is_error set:
+// the model reads it and may correct its call.
+message ConnectionToolOutput {
+  // is_error is true when the tool reported a failure.
+  bool is_error = 1;
+
+  // text is the tool's text content, joined and capped.
+  string text = 2 [(buf.validate.field).string.max_len = 200000];
+
+  // structured_content is the tool's structured result, when it returns one.
+  google.protobuf.Struct structured_content = 3;
+
+  // truncated is true when text was cut to fit its cap.
+  bool truncated = 4;
+}
+
+// ConnectionToolsResult is the outcome of loading the toolset of one connection.
+message ConnectionToolsResult {
+  // identifier is the connection id that was asked for.
+  string identifier = 1 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string.max_len = 256
+  ];
+
+  // outcome holds the toolset, or the error that prevented loading it.
+  oneof outcome {
+    option (buf.validate.oneof).required = true;
+    // toolset is the connection's allowed tools.
+    ConnectionToolset toolset = 2;
+    // error describes why the toolset could not be loaded.
+    agentic_mesh_protocol.pagination.v1.OperationError error = 3;
+  }
+}
+
+// ConnectionToolCallResult is the outcome of one tool call.
+message ConnectionToolCallResult {
+  // identifier is the name of the tool that was called.
+  string identifier = 1 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string.max_len = 256
+  ];
+
+  // outcome holds the tool's output, or the error that prevented the call.
+  oneof outcome {
+    option (buf.validate.oneof).required = true;
+    // output is what the tool returned.
+    ConnectionToolOutput output = 2;
+    // error describes why the tool could not be called.
+    agentic_mesh_protocol.pagination.v1.OperationError error = 3;
+  }
 }
