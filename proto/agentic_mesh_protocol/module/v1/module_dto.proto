@@ -270,6 +270,12 @@ message GetModuleCostResponse {
 
 // ConfigSetupModuleRequest asks a module to compute and store the configuration of a setup version.
 message ConfigSetupModuleRequest {
+  option (buf.validate.message).cel = {
+    id: "config_setup_module_request.published_version"
+    message: "setup_version must be a published version with its content"
+    expression: "!has(this.setup_version) || (!this.setup_version.draft && has(this.setup_version.content))"
+  };
+
   // mission_id is the mission the configuration runs for.
   string mission_id = 1 [
     (buf.validate.field).required = true,
@@ -280,7 +286,8 @@ message ConfigSetupModuleRequest {
     }
   ];
 
-  // setup_version is the setup version to configure.
+  // setup_version is the setup version to configure: a published version, sent with its content
+  // (never a draft, never a response asked without content).
   agentic_mesh_protocol.setup.v1.SetupVersion setup_version = 2 [(buf.validate.field).required = true];
 
   // content is the new content to compute and/or configure.
